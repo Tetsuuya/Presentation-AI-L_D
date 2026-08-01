@@ -104,7 +104,7 @@ type PendingPresentationCreateRequest = {
   attachments?: NotebookAttachment[];
   language: string;
   modelId: string;
-  modelProvider: "openai" | "ollama" | "lmstudio";
+  modelProvider: "openai" | "ollama" | "lmstudio" | "groq";
   numSlides: number;
   generationAspectRatio?: PresentationGenerationAspectRatio;
   outputFormat?: "flow" | "html";
@@ -129,7 +129,7 @@ interface PresentationState {
   themeDataByTheme: Record<string, ThemeProperties | null | undefined>;
   generatedThemeData: ThemeProperties | null;
   language: string;
-  modelProvider: "openai" | "ollama" | "lmstudio";
+  modelProvider: "openai" | "ollama" | "lmstudio" | "groq";
   modelId: string;
   pageStyle: string;
   presentationInput: string;
@@ -257,7 +257,7 @@ interface PresentationState {
   thumbnailUrl?: string;
   setThumbnailUrl: (url: string | undefined) => void;
   setLanguage: (lang: string) => void;
-  setModelProvider: (provider: "openai" | "ollama" | "lmstudio") => void;
+  setModelProvider: (provider: "openai" | "ollama" | "lmstudio" | "groq") => void;
   setModelId: (id: string) => void;
   setPageStyle: (style: string) => void;
   setPresentationInput: (input: string) => void;
@@ -546,22 +546,22 @@ export const usePresentationState = create<PresentationState>()(
       setThumbnailUrl: (url) => set({ thumbnailUrl: url }),
       numSlides: 5,
       language: "en-US",
-      modelProvider: "openai",
-      modelId: "gpt-4o-mini",
+      modelProvider: "groq",
+      modelId: "llama-3.3-70b-versatile",
       pageStyle: "default",
       presentationInput: "",
       outline: [],
       searchResults: [],
       imageSearchResults: [],
       outlineToolCalls: [],
-      webSearchEnabled: true,
+      webSearchEnabled: false,
       autoThemeEnabled: true,
       theme: "mystique",
       customThemeData: null,
       themeDataByTheme: {},
       generatedThemeData: null,
       imageModel: "fal-ai/flux-2/flash",
-      imageSource: "automatic",
+      imageSource: "stock",
       stockImageProvider: "unsplash",
       presentationStyle: "professional",
       generationAspectRatio: DEFAULT_PRESENTATION_GENERATION_ASPECT_RATIO,
@@ -1403,7 +1403,7 @@ export const usePresentationState = create<PresentationState>()(
         extractorRagIds: state.extractorRagIds,
         generationAspectRatio: state.generationAspectRatio,
         imageSearchResults: state.imageSearchResults,
-        imageSource: state.imageSource,
+        imageSource: "stock",
         language: state.language,
         numSlides: state.numSlides,
         outline: state.outline,
@@ -1428,7 +1428,7 @@ export const usePresentationState = create<PresentationState>()(
         textContent: state.textContent,
         theme: state.theme,
         tone: state.tone,
-        webSearchEnabled: state.webSearchEnabled,
+        webSearchEnabled: false, // Force off to save tokens
       }),
     },
   ),

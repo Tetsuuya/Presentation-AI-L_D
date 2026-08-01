@@ -22,6 +22,12 @@ const config = {
       },
     ],
   },
+  // Speed optimizations for dev
+  logging: {
+    fetches: {
+      fullUrl: false,
+    },
+  },
 };
 
 export default config;

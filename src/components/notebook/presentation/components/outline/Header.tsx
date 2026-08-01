@@ -13,7 +13,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Collapsible,
   CollapsibleContent,
@@ -157,15 +156,25 @@ export function Header({
             ) : null}
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
+          <div
+            role="button"
+            tabIndex={0}
             onClick={(event) => {
               event.stopPropagation();
               handleRegenerate();
             }}
-            disabled={isGeneratingOutline || !prompt}
-            className="h-7 shrink-0 gap-1.5 rounded-full px-3 text-xs"
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.stopPropagation();
+                handleRegenerate();
+              }
+            }}
+            aria-disabled={isGeneratingOutline || !prompt}
+            className={cn(
+              "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full border bg-background px-3 text-xs font-medium whitespace-nowrap shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground",
+              (isGeneratingOutline || !prompt) &&
+                "pointer-events-none opacity-50",
+            )}
           >
             <RefreshCw
               className={cn(
@@ -174,7 +183,7 @@ export function Header({
               )}
             />
             <span className="hidden sm:inline">Regenerate</span>
-          </Button>
+          </div>
         </button>
       </CollapsibleTrigger>
 

@@ -7,5 +7,9 @@ interface Props {
 }
 
 export default function NextAuthProvider({ children }: Props): ReactElement {
-  return <SessionProvider>{children}</SessionProvider>;
+  return (
+    <SessionProvider refetchOnWindowFocus={false} refetchInterval={0}>
+      {children}
+    </SessionProvider>
+  );
 }

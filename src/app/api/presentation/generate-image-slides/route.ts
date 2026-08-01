@@ -119,7 +119,7 @@ export async function POST(req: Request) {
       outline,
       language,
       modelId,
-      modelProvider = "openai",
+      modelProvider = "groq",
       presentationId,
     } = (await req.json()) as ImageSlidesRequest;
 

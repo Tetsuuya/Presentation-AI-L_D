@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     }
 
     const request = (await req.json()) as SlidesRequest;
-    const { modelId, modelProvider = "openai" } = request;
+    const { modelId, modelProvider = "groq" } = request;
 
     if (
       !request.title ||

@@ -21,7 +21,28 @@ declare module "next-auth" {
   }
 }
 
-export const { auth, handlers, signIn, signOut } = NextAuth({
+// ============================================================
+// DEV BYPASS: When SKIP_AUTH=true, auth() returns a fake session
+// so you don't need Google OAuth credentials during development.
+// Set SKIP_AUTH=true in your .env to enable this.
+// ============================================================
+const SKIP_AUTH = process.env.SKIP_AUTH === "true";
+
+const FAKE_SESSION: Session = {
+  user: {
+    id: "local-dev-user",
+    name: "Dev User",
+    email: "dev@localhost",
+    image: null,
+    hasAccess: true,
+    location: undefined,
+    role: "ADMIN",
+    isAdmin: true,
+  },
+  expires: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+};
+
+const nextAuth = NextAuth({
   trustHost: true,
   session: {
     strategy: "jwt",
@@ -93,8 +114,17 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(db) as Adapter,
   providers: [
     GoogleProvider({
-      clientId: env.GOOGLE_CLIENT_ID,
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
+      clientId: env.GOOGLE_CLIENT_ID ?? "unused",
+      clientSecret: env.GOOGLE_CLIENT_SECRET ?? "unused",
     }),
   ],
 });
+
+// Export auth with bypass support
+export const auth = SKIP_AUTH
+  ? (async () => FAKE_SESSION) as typeof nextAuth.auth
+  : nextAuth.auth;
+
+export const handlers = nextAuth.handlers;
+export const signIn = nextAuth.signIn;
+export const signOut = nextAuth.signOut;

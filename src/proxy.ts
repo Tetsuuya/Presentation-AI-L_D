@@ -1,14 +1,21 @@
 import { auth } from "@/server/auth";
 import { NextResponse, type NextRequest } from "next/server";
 
-export async function proxy(request: NextRequest) {
-  const session = await auth();
-  const isAuthPage = request.nextUrl.pathname.startsWith("/auth");
+const SKIP_AUTH = process.env.SKIP_AUTH === "true";
 
+export async function proxy(request: NextRequest) {
   // Always redirect from root to /presentation
   if (request.nextUrl.pathname === "/") {
     return NextResponse.redirect(new URL("/presentation", request.url));
   }
+
+  // When auth is skipped, allow all routes through
+  if (SKIP_AUTH) {
+    return NextResponse.next();
+  }
+
+  const session = await auth();
+  const isAuthPage = request.nextUrl.pathname.startsWith("/auth");
 
   // If user is on auth page but already signed in, redirect to home page
   if (isAuthPage && session) {

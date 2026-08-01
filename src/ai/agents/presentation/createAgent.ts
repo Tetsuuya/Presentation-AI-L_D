@@ -35,7 +35,7 @@ export function createPresentationGraph() {
     trimMessageHistory,
   ];
 
-  const llm = modelPicker("gpt-4o-mini");
+  const llm = modelPicker("groq", "llama-3.3-70b-versatile");
   const agent = createAgent({
     model: llm.withConfig({
       parallel_tool_calls: false,

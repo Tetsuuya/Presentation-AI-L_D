@@ -206,7 +206,7 @@ export async function POST(req: Request) {
       (latestUserMessage?.metadata as OutlineMessageMetadata | undefined) ?? {};
     const numberOfCards = metadata.numberOfCards ?? 0;
     const language = metadata.language ?? "";
-    const modelProvider = metadata.modelProvider ?? "openai";
+    const modelProvider = metadata.modelProvider ?? "groq";
     const modelId = metadata.modelId;
     const webSearch = Boolean(metadata.webSearch);
     const autoTheme = metadata.autoTheme ?? false;
@@ -308,8 +308,86 @@ export async function POST(req: Request) {
       );
     }
 
+    const model = modelPicker(modelProvider, modelId);
+    const isGroq = modelProvider === "groq";
+
+    // For Groq: skip the agent pattern (unreliable tool calling).
+    // If web search is requested, perform it upfront and inject results into the prompt.
+    let searchContext = "";
+    if (webSearch && isGroq) {
+      try {
+        const { requireOptionalIntegration } = await import("@/lib/env/optional-integrations");
+        const tavilyConfig = requireOptionalIntegration({
+          integration: "Tavily",
+          envVar: "TAVILY_API_KEY",
+          value: (await import("@/env")).env.TAVILY_API_KEY,
+          feature: "web search",
+        });
+        if (tavilyConfig.ok) {
+          const { tavily: tavilyInit } = await import("@tavily/core");
+          const tavilyService = tavilyInit({ apiKey: tavilyConfig.value });
+          const searchResponse = await tavilyService.search(prompt, { max_results: 5 });
+          searchContext = `\n\n## Web Search Results:\n${JSON.stringify(searchResponse.results?.map((r: { title?: string; content?: string; url?: string }) => ({ title: r.title, content: r.content, url: r.url })) ?? [], null, 2)}\n\nUse the above search results to enrich your outline with current facts and data.`;
+        }
+      } catch (e) {
+        routeLogger.warn("Web search failed for Groq outline, continuing without it", { requestId, error: String(e) });
+      }
+    }
+
+    if (isGroq) {
+      // For Groq: use RunnableSequence (same pattern as /generate that works).
+      // We wrap in a RunnableLambda to avoid ChatPromptTemplate's {} parsing issues.
+      const { HumanMessage, SystemMessage } = await import("@langchain/core/messages");
+      const { RunnableLambda } = await import("@langchain/core/runnables");
+
+      const systemPromptText = buildOutlineSystemPrompt({
+        actualLanguage,
+        numberOfCards,
+        currentDate,
+        textContent: metadata.textContent ?? "concise",
+        tone: metadata.tone ?? "auto",
+        audience: metadata.audience ?? "auto",
+        scenario: metadata.scenario ?? "auto",
+        webSearch: false,
+        autoTheme,
+      }) + searchContext;
+
+      routeLogger.info("Presentation outline generation started (Groq direct)", {
+        requestId,
+        modelProvider,
+        modelId: modelId || "llama-3.3-70b-versatile",
+        numberOfCards,
+        webSearch,
+        hasSearchContext: searchContext.length > 0,
+      });
+
+      // Create a runnable that converts input string to messages then calls model
+      const chain = RunnableLambda.from(async function* (input: string) {
+        const stream = await model.stream([
+          new SystemMessage(systemPromptText),
+          new HumanMessage(input),
+        ]);
+        for await (const chunk of stream) {
+          yield chunk;
+        }
+      });
+
+      const stream = await chain.stream(prompt);
+
+      routeLogger.info("Presentation outline stream created", {
+        requestId,
+        modelProvider,
+        modelId: modelId || "llama-3.3-70b-versatile",
+      });
+      span.event("allweone.api.response_stream_created");
+      return createUIMessageStreamResponse({
+        stream: toUIMessageStream(stream),
+      });
+    }
+
+    // For OpenAI/Ollama/LM Studio: use the full agent with tool calling
     const agent = createAgent({
-      model: modelPicker(modelProvider, modelId),
+      model: model.withConfig({ parallel_tool_calls: false }),
       tools: webSearch ? [search_tool] : [],
       systemPrompt:
         buildOutlineSystemPrompt({

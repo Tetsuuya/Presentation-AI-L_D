@@ -226,9 +226,13 @@ export function useLocalModels() {
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const cachedModels = getCachedModels();
 
+  // Skip local model discovery entirely when using Groq (no Ollama/LM Studio)
+  const SKIP_LOCAL_MODELS = true;
+
   const query = useQuery({
     queryKey: ["local-models"],
     queryFn: async () => {
+      if (SKIP_LOCAL_MODELS) return [];
       localModelLogger.info("Refreshing local model list");
       const freshModels = await fetchLocalModels();
 

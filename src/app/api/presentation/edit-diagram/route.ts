@@ -11,7 +11,7 @@ import { modelPicker } from "@/lib/modelPicker";
 import { logger } from "@/lib/observability/server/logger";
 import { auth } from "@/server/auth";
 
-const INFOGRAPHIC_MODEL = "google/gemini-3-flash-preview";
+const INFOGRAPHIC_MODEL = "llama-3.3-70b-versatile";
 
 // Organize templates by category for the prompt
 function organizeTemplates(templateList: string[]): string {
@@ -232,7 +232,7 @@ export async function POST(req: Request) {
     const templateList = organizeTemplates(templates);
     const editDiagramChain = RunnableSequence.from([
       PromptTemplate.fromTemplate(SYSTEM_PROMPT),
-      modelPicker(INFOGRAPHIC_MODEL),
+      modelPicker("groq", INFOGRAPHIC_MODEL),
     ]);
 
     const stream = await editDiagramChain.stream({

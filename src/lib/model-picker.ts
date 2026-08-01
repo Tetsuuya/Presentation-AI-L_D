@@ -2,13 +2,14 @@ import { env } from "@/env";
 import { createLogger } from "@/lib/observability/logger";
 import { ChatOpenAI } from "@langchain/openai";
 
-type ModelProvider = "openai" | "ollama" | "lmstudio";
+type ModelProvider = "openai" | "ollama" | "lmstudio" | "groq";
 const modelLogger = createLogger("model-picker");
 const OLLAMA_BASE_URL = "http://localhost:11434";
 const OLLAMA_TAGS_URL = `${OLLAMA_BASE_URL}/api/tags`;
 const OLLAMA_PULL_URL = `${OLLAMA_BASE_URL}/api/pull`;
 const LM_STUDIO_BASE_URL = "http://localhost:1234";
 const LM_STUDIO_API_BASE_URL = `${LM_STUDIO_BASE_URL}/v1`;
+const GROQ_API_BASE_URL = "https://api.groq.com/openai/v1";
 const LM_STUDIO_MODELS_URLS = [
   `${LM_STUDIO_API_BASE_URL}/models`,
   `${LM_STUDIO_BASE_URL}/api/v0/models`,
@@ -55,7 +56,7 @@ function extractLMStudioModelIds(payload: unknown): string[] {
 }
 
 function isModelProvider(value: string): value is ModelProvider {
-  return value === "openai" || value === "ollama" || value === "lmstudio";
+  return value === "openai" || value === "ollama" || value === "lmstudio" || value === "groq";
 }
 
 function resolveModelSelection(
@@ -300,6 +301,16 @@ export function assertModelIsConfigured(
     );
   }
 
+  if (selection.provider === "groq" && !process.env.GROQ_API_KEY?.trim()) {
+    modelLogger.error("Model configuration failed", undefined, {
+      provider: selection.provider,
+      reason: "missing_groq_api_key",
+    });
+    throw new Error(
+      `GROQ_API_KEY is required when using Groq.`,
+    );
+  }
+
   modelLogger.info("Model configuration validated", {
     provider: selection.provider,
     modelId:
@@ -373,6 +384,46 @@ export function modelPicker(modelProviderOrModel: string, modelId?: string) {
         baseURL: `${OLLAMA_BASE_URL}/v1`,
       },
     });
+  }
+
+  if (selection.provider === "groq") {
+    const groqApiKey = process.env.GROQ_API_KEY?.trim();
+    // Fallback chain: if one model hits rate limit, try the next
+    const groqModels = [
+      selection.modelId || "llama-3.3-70b-versatile",
+      "llama-3.1-8b-instant",
+      "gemma2-9b-it",
+      "llama-3.1-70b-versatile",
+    ];
+    // Remove duplicates (if selected model is already in the list)
+    const uniqueModels = [...new Set(groqModels)];
+    const primaryModel = uniqueModels[0]!;
+
+    modelLogger.info("Creating Groq model client", {
+      provider: selection.provider,
+      modelId: primaryModel,
+      fallbacks: uniqueModels.slice(1),
+      baseUrl: GROQ_API_BASE_URL,
+      hasApiKey: Boolean(groqApiKey),
+    });
+
+    const createGroqModel = (modelName: string) =>
+      new ChatOpenAI({
+        model: modelName,
+        apiKey: groqApiKey,
+        maxTokens: 16384,
+        configuration: {
+          baseURL: GROQ_API_BASE_URL,
+        },
+      });
+
+    const primary = createGroqModel(primaryModel);
+    const fallbacks = uniqueModels.slice(1).map(createGroqModel);
+
+    if (fallbacks.length > 0) {
+      return primary.withFallbacks(fallbacks) as unknown as ChatOpenAI;
+    }
+    return primary;
   }
 
   const selectedOpenAIModel = selection.modelId || "gpt-4o-mini";

@@ -173,7 +173,7 @@ Create a detailed, artistic prompt that:
 Now generate the single image slide.
 `;
 
-const model = modelPicker("gpt-4o-mini");
+const model = modelPicker("groq", "llama-3.3-70b-versatile");
 
 function getImageStyleGuidance(style?: string): string {
   switch (style) {
@@ -238,19 +238,19 @@ export async function POST(req: Request) {
       imageStyle: imageStyle || "3D",
       textDensity: textDensity || "Balanced",
       promptLength: prompt.length,
-      modelProvider: "openai",
-      modelId: "gpt-4o-mini",
+      modelProvider: "groq",
+      modelId: "llama-3.3-70b-versatile",
     });
     try {
-      assertModelIsConfigured("gpt-4o-mini");
+      assertModelIsConfigured("groq", "llama-3.3-70b-versatile");
     } catch (error) {
       routeLogger.error(
         "Single slide generation request rejected: invalid model configuration",
         error,
         {
           requestId,
-          modelProvider: "openai",
-          modelId: "gpt-4o-mini",
+          modelProvider: "groq",
+          modelId: "llama-3.3-70b-versatile",
         },
       );
       return NextResponse.json(

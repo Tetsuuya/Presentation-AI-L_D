@@ -16,7 +16,7 @@ import {
 } from "@/lib/presentation/infographic-layout";
 import { auth } from "@/server/auth";
 
-const INFOGRAPHIC_MODEL = "google/gemini-3-flash-preview";
+const INFOGRAPHIC_MODEL = "llama-3.3-70b-versatile";
 
 type TextToDiagramRequest = {
   prompt: string;
@@ -291,7 +291,7 @@ export async function POST(req: Request) {
         ["system", SYSTEM_PROMPT],
         ["user", USER_PROMPT],
       ]),
-      modelPicker(INFOGRAPHIC_MODEL),
+      modelPicker("groq", INFOGRAPHIC_MODEL),
     ]);
 
     const stream = await diagramChain.stream({
